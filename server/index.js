@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 4000;
 const app = express();
 
 app.use(cors({
-  origin: ["http://localhost:5173", "http://localhost:3000"],
+  origin: ["http://localhost:5173", "http://localhost:3000" ,process.env.FRONTEND_URL],
   credentials: true,
   allowedHeaders: ["Content-Type", "Authorization"],   // ← fixes the 401s
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
