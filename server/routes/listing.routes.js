@@ -4,7 +4,7 @@ import { createListing, getListings, getListingById } from "../controllers/listi
 
 const router = express.Router();
 
-router.post("/", protect, createListing);
+router.post("/", protect, upload.array("images", 8), createListing);
 router.get("/", getListings);
 router.get("/:id", getListingById);
 
