@@ -1,5 +1,7 @@
 import '../styles/globals.css';
+import { useEffect } from 'react';
 import InteractiveCharacter from './InteractiveCharacter';
+import { useNavigate } from 'react-router-dom';
 
 const STATS = [
   { num: "42K+", label: "Active Sellers" },
@@ -7,7 +9,9 @@ const STATS = [
   { num: "98%",  label: "Satisfaction" },
 ];
 
-export default function Hero({ onShop, onSell }) {
+export default function Hero() {
+  const navigate = useNavigate();
+
   return (
     <section className="hero-section">
         <div className="hero-grid-bg" />
@@ -31,10 +35,10 @@ export default function Hero({ onShop, onSell }) {
           </p>
 
           <div className="hero-cta">
-            <button className="btn-hero-primary" onClick={onShop}>
+            <button className="btn-hero-primary" onClick={()=>{navigate("/explore")}}>
               Start Shopping
             </button>
-            <button className="btn-hero-ghost" onClick={onSell}>
+            <button className="btn-hero-ghost" onClick={()=>{navigate("/auth")}}>
               List an Item
             </button>
           </div>

@@ -1,17 +1,18 @@
 import '../styles/globals.css';
+import { useNavigate } from 'react-router-dom';
 
 const COLUMNS = [
   {
     title: "Shop",
-    links: ["New Arrivals", "Trending Now", "Categories", "Curated Drops", "Flash Sales"],
+    links:"/explore",
   },
   {
     title: "Sell",
-    links: ["Start Selling", "Seller Dashboard", "Pricing & Fees", "Seller Guide", "Become a Pro"],
+    links: "/sell",
   },
   {
     title: "Support",
-    links: ["Help Centre", "Buyer Protection", "Returns Policy", "Track Order", "Contact Us"],
+    links: "/about",
   },
 ];
 
@@ -19,6 +20,7 @@ const SOCIALS = ["li", "tw", "ig", "yt"];
 const LEGAL   = ["Privacy", "Terms", "Cookies", "Accessibility"];
 
 export default function Footer() {
+  const Navigate = useNavigate();
   return (
     <footer className="footer-root">
         <div className="footer-top">
@@ -41,14 +43,7 @@ export default function Footer() {
           {/* Link columns */}
           {COLUMNS.map(({ title, links }) => (
             <div key={title}>
-              <h5 className="footer-col-title">{title}</h5>
-              <ul className="footer-col-list">
-                {links.map((link) => (
-                  <li key={link}>
-                    <button className="footer-col-link">{link}</button>
-                  </li>
-                ))}
-              </ul>
+              <h5 className="cursor-pointer" onClick={()=>{Navigate(links)}}>{title}</h5>
             </div>
           ))}
         </div>

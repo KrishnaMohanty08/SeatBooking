@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useRef,useCallback } from "react";
 import { apiFetch } from "../utils/api";
 import { useForm, Controller } from "react-hook-form";
 import {
@@ -38,7 +38,8 @@ const conditionMap = {
   "Used": "USED",
 };
 
-
+const MAX_IMAGES = 8;
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 // Step-specific validation rules
 const STEP_FIELDS = {
@@ -53,6 +54,9 @@ export default function SellPage() {
   const [done, setDone] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef(null);
 
   const {
     register,
@@ -73,7 +77,7 @@ export default function SellPage() {
       brand: "",
       description: "",
       condition: "Like New",
-      tags: ["vintage", "rare"],
+      tags: [],
       // Pricing step
       askingPrice: "",
       originalPrice: "",
@@ -82,7 +86,7 @@ export default function SellPage() {
       negotiable: false,
       shipping: "Free shipping",
       // Photos step
-      images: [0, 1],
+      images: [],
     },
   });
 
@@ -112,9 +116,52 @@ export default function SellPage() {
     setValue("tags", currentTags.filter((t) => t !== tagToRemove));
   };
 
+  const addFiles = useCallback((fileList) => {
+    const incoming = Array.from(fileList).filter((f) => ACCEPTED_TYPES.includes(f.type));
+    if (!incoming.length) return;
+ 
+    setImagePreviews((prev) => {
+      const slots = MAX_IMAGES - prev.length;
+      if (slots <= 0) return prev;
+      const accepted = incoming.slice(0, slots);
+      const newPreviews = accepted.map((file) => ({
+        file,
+        objectUrl: URL.createObjectURL(file),
+      }));
+      const next = [...prev, ...newPreviews];
+      setValue("images", next.map((p) => p.file));
+      console.log("getValues images:", getValues("images")); 
+      return next;
+    });
+  }, [setValue]);
+ 
   const removeImage = (indexToRemove) => {
-    const currentImages = getValues("images");
-    setValue("images", currentImages.filter((_, i) => i !== indexToRemove));
+    setImagePreviews((prev) => {
+      URL.revokeObjectURL(prev[indexToRemove].objectUrl);
+      const next = prev.filter((_, i) => i !== indexToRemove);
+      setValue("images", next.map((p) => p.file));
+      return next;
+    });
+  };
+ 
+  const handleFileInputChange = (e) => {
+    if (e.target.files?.length) {
+      addFiles(e.target.files);
+      e.target.value = ""; // reset so same file can be re-added after removal
+    }
+  };
+ 
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+ 
+  const handleDragLeave = () => setIsDragging(false);
+ 
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
   };
 
   const handleNextStep = async () => {
@@ -129,27 +176,40 @@ export default function SellPage() {
   };
 
   const onSubmit = async (data) => {
-    try {
-      setSubmitError("");
+  try {
+    setSubmitError("");
 
-      const payload = {
-        ...data,
-        askingPrice: Number(data.askingPrice),
-        originalPrice: data.originalPrice ? Number(data.originalPrice) : undefined,
-        stockQuantity: Number(data.stockQuantity),
-        yearOfPurchase: data.yearOfPurchase ? Number(data.yearOfPurchase) : null,
-        negotiable: Boolean(data.negotiable),
-        condition: conditionMap[data.condition],
-        tags: Array.isArray(data.tags) ? data.tags.filter(Boolean) : [],
-        images: Array.isArray(data.images) ? data.images : [],
-      };
-      await createListing(payload);
-      setDone(true);
-    } catch (error) {
-      console.error("Failed to publish listing:", error);
-      setSubmitError(error.message || "An error occurred while publishing your listing.");
+    const fd = new FormData();
+    console.log("data.images:", data.images); // What does this print?
+    console.log("type of first image:", typeof data.images?.[0], data.images?.[0]);
+
+    // Scalar fields
+    fd.append("title",         data.title);
+    fd.append("description",   data.description);
+    fd.append("askingPrice",   Number(data.askingPrice));
+    fd.append("stockQuantity", Number(data.stockQuantity ?? 1));
+    fd.append("negotiable",    Boolean(data.negotiable));
+    fd.append("condition",     conditionMap[data.condition]);
+    fd.append("category",      data.category);
+    fd.append("tags",          JSON.stringify(Array.isArray(data.tags) ? data.tags.filter(Boolean) : []));
+
+    // Optional fields
+    if (data.originalPrice)  fd.append("originalPrice",  Number(data.originalPrice));
+    if (data.yearOfPurchase) fd.append("yearOfPurchase", Number(data.yearOfPurchase));
+    if (data.brand)          fd.append("brand",          data.brand);
+
+    // Real File objects — must match upload.array("images", 8)
+    if (Array.isArray(data.images)) {
+      data.images.forEach(file => fd.append("images", file));
     }
+
+    await createListing(fd); // pass FormData, not a plain object
+    setDone(true);
+  } catch (error) {
+    console.error("Failed to publish listing:", error);
+    setSubmitError(error.message || "An error occurred while publishing your listing.");
   }
+};
 
 
   if (done) {
@@ -426,35 +486,64 @@ export default function SellPage() {
                       <h3>Photos</h3>
                     </div>
                     <div className="form-body">
-                      <div className="upload-zone">
+                      {/* Hidden file input */}
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        multiple
+                        style={{ display: "none" }}
+                        onChange={handleFileInputChange}
+                      />
+                        <input type="hidden" {...register("images")} />
+                      {/* Upload zone — click or drop */}
+                      <div
+                        className={`upload-zone${isDragging ? " drag-over" : ""}`}
+                        onClick={() => imagePreviews.length < MAX_IMAGES && fileInputRef.current?.click()}
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        style={{ cursor: imagePreviews.length < MAX_IMAGES ? "pointer" : "not-allowed", opacity: imagePreviews.length >= MAX_IMAGES ? 0.5 : 1 }}
+                      >
                         <div className="upload-icon">
                           <FolderUp size={28} strokeWidth={1.8} />
                         </div>
                         <div className="upload-text">
                           <strong>Click to upload</strong> or drag & drop
                         </div>
-                        <div className="upload-sub">PNG, JPG, WEBP up to 8MB — max 8 images</div>
+                        <div className="upload-sub">
+                          PNG, JPG, WEBP up to 8MB — {imagePreviews.length}/{MAX_IMAGES} images
+                        </div>
                       </div>
-                      <div className="image-previews">
-                        {images.map((img, i) => (
-                          <div className={`preview-thumb ${i === 0 ? "primary" : ""}`} key={i}>
-                            {(() => {
-                              const ThumbIcon = MOCK_IMAGES[i % MOCK_IMAGES.length];
-                              return <ThumbIcon size={26} strokeWidth={1.8} />;
-                            })()}
-                            <button type="button" className="thumb-remove" onClick={() => removeImage(i)}>
-                              ✕
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+
+                      {/* Real image previews */}
+                      {imagePreviews.length > 0 && (
+                        <div className="image-previews">
+                          {imagePreviews.map((preview, i) => (
+                            <div className={`preview-thumb ${i === 0 ? "primary" : ""}`} key={preview.objectUrl}>
+                              <img
+                                src={preview.objectUrl}
+                                alt={`upload-${i}`}
+                                style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }}
+                              />
+                              <button type="button" className="thumb-remove" onClick={() => removeImage(i)}>
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+ 
+                      {errors.images && (
+                        <p style={{ color: "red", fontSize: "0.75rem" }}>{errors.images.message}</p>
+                      )}
                       <p style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-                        First image is the primary photo shown in listings. Drag to reorder.
+                        First image is the primary photo shown in listings.
                       </p>
                     </div>
                   </div>
                 )}
-
+ 
                 {/* STEP 3 — Review */}
                 {step === 3 && (
                   <div className="form-card">

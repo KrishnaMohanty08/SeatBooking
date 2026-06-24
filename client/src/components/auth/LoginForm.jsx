@@ -123,20 +123,7 @@ export default function LoginForm({ onSwitchToRegister }) {
             </svg>
             <span>Email & OTP</span>
           </button>
-
-          {/* Option 3: Social Login */}
-          <button
-            type="button"
-            className="methodButton"
-            onClick={() => setActiveMethod("social")}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="1" fill="currentColor" />
-              <circle cx="19" cy="12" r="1" fill="currentColor" />
-              <circle cx="5" cy="12" r="1" fill="currentColor" />
-            </svg>
-            <span>Google / GitHub</span>
-          </button>
+          
         </div>
       )}
 
@@ -254,21 +241,6 @@ export default function LoginForm({ onSwitchToRegister }) {
             Back
           </button>
         </form>
-      )}
-
-      {/* Method: Social Login */}
-      {activeMethod === "social" && (
-        <div>
-          <SocialButtons />
-
-          <button
-            type="button"
-            className="backButton"
-            onClick={() => setActiveMethod(null)}
-          >
-            Back
-          </button>
-        </div>
       )}
 
       {/* Footer: Register link */}

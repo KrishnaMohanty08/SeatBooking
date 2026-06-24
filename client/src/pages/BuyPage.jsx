@@ -16,6 +16,8 @@ import {
   AlertCircle,
   Loader,
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import "../styles/globals.css";
 import "../styles/pageStyles.css";
@@ -172,8 +174,9 @@ export default function BuyPage() {
     );
   }
 
-  const currentImage = product.images?.[activeThumb]?.url || null;
-  const thumbIcons   = [Watch, Search, Package, Gem];
+  const images = product.images || [];
+  const hasImages = images.length > 0;
+  const currentImage = hasImages ? images[activeThumb]?.url : null;
   const maxQuantity = Math.max(1, product.stock || 1);
   const unavailableReason =
     product.deletedAt ? "This item has been removed" :
@@ -182,11 +185,11 @@ export default function BuyPage() {
     product.stock < 1 ? "This item is out of stock" : null;
   const canAddToCart = !unavailableReason;
 
+  const goToPrev = () => setActiveThumb((i) => (i - 1 + images.length) % images.length);
+  const goToNext = () => setActiveThumb((i) => (i + 1) % images.length);
+
   return (
     <>
-      <style>{`
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      `}</style>
 
       <div className="buy-page">
         <div className="buy-inner">
@@ -217,7 +220,8 @@ export default function BuyPage() {
 
           {/* Main layout */}
           <div className="product-layout">
-            {/* Gallery */}
+
+            {/* ── Gallery ── */}
             <div className="gallery">
               <div className="gallery-main">
                 {/* Sold overlay */}
@@ -226,7 +230,6 @@ export default function BuyPage() {
                     position: "absolute", inset: 0, zIndex: 10,
                     background: "rgba(0,0,0,0.6)", display: "flex",
                     alignItems: "center", justifyContent: "center",
-                    borderRadius: "inherit",
                   }}>
                     <span style={{
                       background: "rgba(220,38,38,0.9)", color: "#fff",
@@ -237,47 +240,68 @@ export default function BuyPage() {
                   </div>
                 )}
 
+                {/* Main image */}
                 {currentImage ? (
-                  <img src={currentImage} alt={product.title} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }} />
+                  <img src={currentImage} alt={product.title} />
                 ) : (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", fontSize: "5rem" }}>📦</div>
+                  <div className="no-image-placeholder">📦</div>
                 )}
 
+                {/* Prev / Next — only when multiple images */}
+                {images.length > 1 && (
+                  <>
+                    <button className="gallery-arrow prev" onClick={goToPrev} aria-label="Previous image">
+                      <ChevronLeft size={18} strokeWidth={2.5} />
+                    </button>
+                    <button className="gallery-arrow next" onClick={goToNext} aria-label="Next image">
+                      <ChevronRight size={18} strokeWidth={2.5} />
+                    </button>
+                    <div className="gallery-dots">
+                      {images.map((_, i) => (
+                        <button
+                          key={i}
+                          className={`gallery-dot ${i === activeThumb ? "active" : ""}`}
+                          onClick={() => setActiveThumb(i)}
+                          aria-label={`Image ${i + 1}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {/* Wishlist */}
                 <button
                   className={`card-wish ${wished ? "wished" : ""}`}
                   onClick={() => setWished(w => !w)}
-                  style={{ position: "absolute", top: "1rem", right: "1rem", background: "rgba(0,0,0,0.4)", border: "none", borderRadius: "50%", width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: wished ? "#ef4444" : "#fff" }}
+                  style={{
+                    position: "absolute", top: "1rem", right: "1rem",
+                    background: "rgba(0,0,0,0.4)", border: "none", borderRadius: "50%",
+                    width: 36, height: 36, display: "flex", alignItems: "center",
+                    justifyContent: "center", cursor: "pointer",
+                    color: wished ? "#ef4444" : "#fff", zIndex: 6,
+                  }}
                 >
                   <Heart size={18} strokeWidth={2} fill={wished ? "currentColor" : "none"} />
                 </button>
               </div>
 
-              {/* Thumbnails */}
-              {product.images.length > 1 && (
+              {/* Thumbnail strip */}
+              {hasImages && (
                 <div className="gallery-thumbs">
-                  {product.images.map((img, i) => (
+                  {images.map((img, i) => (
                     <div
                       key={i}
                       className={`thumb ${activeThumb === i ? "active" : ""}`}
                       onClick={() => setActiveThumb(i)}
                     >
-                      <img src={img.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    </div>
-                  ))}
-                </div>
-              )}
-              {product.images.length === 0 && (
-                <div className="gallery-thumbs">
-                  {thumbIcons.map((Icon, i) => (
-                    <div key={i} className={`thumb ${activeThumb === i ? "active" : ""}`} onClick={() => setActiveThumb(i)}>
-                      <Icon size={20} strokeWidth={1.5} style={{ color: "rgba(242,185,73,0.5)" }} />
+                      <img src={img.url} alt={`${product.title} ${i + 1}`} />
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Info panel */}
+            {/* ── Info panel ── */}
             <div className="product-info">
               <div className="product-category-tag">{product.category}</div>
               <h1 className="product-title">{product.title}</h1>
@@ -287,10 +311,14 @@ export default function BuyPage() {
                 </div>
               )}
 
+              {/* Rating row — forced horizontal */}
               <div className="product-rating-row">
                 <div className="stars-row">
                   {[1,2,3,4,5].map(s => (
-                    <Star key={s} size={14} strokeWidth={2} fill={s <= Math.round(product.rating) ? "currentColor" : "none"} style={{ color: "#F2B949" }} />
+                    <Star key={s} size={14} strokeWidth={2}
+                      fill={s <= Math.round(product.rating) ? "currentColor" : "none"}
+                      style={{ color: "#F2B949" }}
+                    />
                   ))}
                 </div>
                 <span className="rating-num">{product.rating}</span>
@@ -322,14 +350,17 @@ export default function BuyPage() {
                 </div>
               )}
 
-              {/* Qty picker */}
+              {/* Qty picker — forced horizontal */}
               <div className="qty-row">
                 <span className="qty-label">Qty</span>
                 <div className="qty-control">
-                  <button className="qty-btn" onClick={() => setQty(q => Math.max(1, q - 1))}>−</button>
+                  <button className="qty-btn" onClick={() => setQty(q => Math.max(1, q - 1))} disabled={qty <= 1}>−</button>
                   <span className="qty-num">{qty}</span>
                   <button className="qty-btn" onClick={() => setQty(q => Math.min(maxQuantity, q + 1))} disabled={qty >= maxQuantity}>+</button>
                 </div>
+                <span style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.35)", fontFamily: "'DM Sans',sans-serif" }}>
+                  {maxQuantity} in stock
+                </span>
               </div>
 
               {/* Alerts */}
@@ -349,10 +380,6 @@ export default function BuyPage() {
               {/* CTAs */}
               {canAddToCart ? (
                 <>
-                  <button className="btn-buy">
-                    <Zap size={16} strokeWidth={2} style={{ display: "inline", verticalAlign: "-3px", marginRight: "0.35rem" }} />
-                    Buy Now
-                  </button>
                   <button
                     className={`btn-cart ${cartAdded ? "added" : ""}`}
                     onClick={handleAddCart}
@@ -406,10 +433,7 @@ export default function BuyPage() {
                     <strong>{product.seller.rating}★</strong> · responds in {product.seller.responseTime}
                   </div>
                 </div>
-                <button className="btn-msg">
-                  <MessageSquare size={15} strokeWidth={2} style={{ display: "inline", verticalAlign: "-2px", marginRight: "0.3rem" }} />
-                  Message
-                </button>
+                
               </div>
             </div>
           </div>
@@ -441,9 +465,9 @@ export default function BuyPage() {
                 <div className="review-summary">
                   <div>
                     <div className="review-big-num">{product.rating}</div>
-                    <div className="review-big-stars">
+                    <div className="review-big-stars" style={{ display: "flex", flexDirection: "row", gap: "2px" }}>
                       {[1,2,3,4,5].map(s => (
-                        <Star key={s} size={14} strokeWidth={2} fill="currentColor" style={{ marginRight: "0.1rem", color: "#F2B949" }} />
+                        <Star key={s} size={14} strokeWidth={2} fill="currentColor" style={{ color: "#F2B949" }} />
                       ))}
                     </div>
                     <div className="review-big-count">{product.reviewCount} reviews</div>
@@ -462,7 +486,7 @@ export default function BuyPage() {
                             {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : r.date}
                           </span>
                         </div>
-                        <div className="review-stars">
+                        <div className="review-stars" style={{ display: "flex", flexDirection: "row", gap: "2px", marginBottom: "0.4rem" }}>
                           {[1,2,3,4,5].map(s => (
                             <Star key={s} size={13} strokeWidth={2}
                               fill={s <= r.rating ? "currentColor" : "none"}
@@ -480,7 +504,6 @@ export default function BuyPage() {
               </>
             )}
           </div>
-
 
         </div>
       </div>

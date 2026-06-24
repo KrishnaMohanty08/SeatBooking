@@ -26,9 +26,6 @@ export class APIError extends Error {
 const api = axios.create({
   baseURL: `${API_BASE_URL}/api`,
   withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 /**
